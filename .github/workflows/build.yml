@@ -9,6 +9,8 @@ on:
     paths-ignore:
       - 'fastlane/**'
       - '**/*.md'
+  workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
