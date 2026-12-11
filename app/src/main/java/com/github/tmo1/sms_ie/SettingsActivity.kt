@@ -413,8 +413,13 @@ class SettingsActivity : AppCompatActivity() {
                     .setPositiveButton(R.string.pref_webhook_secret_save) { _, _ ->
                         val secret = input.text.toString().trim()
                         if (secret.isNotEmpty()) {
-                            WebhookSecret.store(context, secret)
-                            requestNotificationPermissionIfNeeded()
+                            try {
+                                WebhookSecret.store(context, secret)
+                                requestNotificationPermissionIfNeeded()
+                            } catch (e: Exception) {
+                                Log.e(LOG_TAG, "Storing the webhook secret failed", e)
+                                Toast.makeText(context, e.message ?: e.javaClass.simpleName, Toast.LENGTH_LONG).show()
+                            }
                         }
                         updateSecretSummary()
                     }
