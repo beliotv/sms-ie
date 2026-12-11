@@ -59,15 +59,6 @@
                 <action android:name="android.provider.Telephony.SMS_DELIVER" />
             </intent-filter>
         </receiver>
-        <receiver
-            android:name=".ExportNowReceiver"
-            android:enabled="true"
-            android:exported="true"
-            android:permission="android.permission.READ_SMS">
-            <intent-filter>
-                <action android:name="com.github.tmo1.sms_ie.EXPORT_NOW" />
-            </intent-filter>
-        </receiver>
 
         <service
             android:name=".HeadlessSmsSendService"

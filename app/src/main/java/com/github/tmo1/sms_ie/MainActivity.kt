@@ -332,7 +332,6 @@ class MainActivity : AppCompatActivity(), ConfirmWipeFragment.NoticeDialogListen
             WorkQuery.fromTags(
                 ImportExportWorker.TAG_MANUAL_ACTION,
                 ImportExportWorker.TAG_AUTOMATIC_EXPORT,
-                ImportExportWorker.TAG_ON_DEMAND_EXPORT,
             )
         ).observe(this, Observer {
             var isRunning = false
