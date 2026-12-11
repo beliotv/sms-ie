@@ -29,3 +29,9 @@ local.properties
 /app/release
 /app/legacy
 /app/standard
+
+# Signing keys must never be committed
+*.jks
+*.keystore
+*.p12
+keystore.properties

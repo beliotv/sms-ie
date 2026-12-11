@@ -32,7 +32,9 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId "com.github.tmo1.sms_ie"
+        // This fork installs under its own ID, so it can sit next to upstream SMS I/E. The code's
+        // package (namespace below) stays com.github.tmo1.sms_ie to keep upstream merges simple.
+        applicationId "ke.co.beliot.sms_ie"
         minSdkVersion 19
         targetSdkVersion 37
         versionCode 10121
@@ -41,6 +43,20 @@ android {
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
         resValue("string", "app_name_for_build_type", "@string/app_name")
+    }
+
+    // Release signing. CI decodes the keystore from repository secrets and passes these
+    // environment variables; for a local signed build, export the same variables. Without them
+    // the release APK is built unsigned rather than failing.
+    signingConfigs {
+        if (System.getenv("SIGNING_KEYSTORE_FILE")) {
+            release {
+                storeFile file(System.getenv("SIGNING_KEYSTORE_FILE"))
+                storePassword System.getenv("SIGNING_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("SIGNING_KEY_ALIAS")
+                keyPassword System.getenv("SIGNING_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -54,7 +70,7 @@ android {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            signingConfig signingConfigs.debug
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 
