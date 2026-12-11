@@ -1,0 +1,99 @@
+{
+  "name": "SMS I/E webhook",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "sms-ie",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "5b0f4b2e-1d4c-4a51-9a51-0c6f6f0e0001",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 300],
+      "webhookId": "5b0f4b2e-1d4c-4a51-9a51-0c6f6f0e00aa",
+      "notes": "Select your Header Auth credential here: Name 'Authorization', Value 'Bearer <secret>'."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "loose" },
+          "conditions": [
+            {
+              "id": "5b0f4b2e-1d4c-4a51-9a51-0c6f6f0e0101",
+              "leftValue": "={{ $json.headers['x-webhook-test'] === 'true' || !Array.isArray($json.body) || $json.body.length === 0 }}",
+              "rightValue": "",
+              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "5b0f4b2e-1d4c-4a51-9a51-0c6f6f0e0002",
+      "name": "Test or empty?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, test: $json.headers['x-webhook-test'] === 'true', received: Array.isArray($json.body) ? $json.body.length : 0 } }}",
+        "options": {}
+      },
+      "id": "5b0f4b2e-1d4c-4a51-9a51-0c6f6f0e0003",
+      "name": "Respond OK (nothing to do)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [460, 160]
+    },
+    {
+      "parameters": {
+        "jsCode": "// One item per SMS. Each batch from the app is a JSON array of {_id, address, body, date}.\n// `key` identifies a message uniquely: use it to make your processing idempotent (e.g. upsert on it),\n// because a batch can arrive twice if the app timed out waiting for this workflow's answer.\nconst req = $input.first().json;\nconst batchIndex = Number(req.headers['x-batch-index'] || 1);\nconst batchCount = Number(req.headers['x-batch-count'] || 1);\nreturn req.body.map((m) => ({\n  json: {\n    _id: m._id,\n    address: m.address,\n    body: m.body,\n    date: m.date,\n    key: `${m.address}|${m._id}|${Date.parse(m.date)}`,\n    batchIndex,\n    batchCount,\n  },\n}));\n"
+      },
+      "id": "5b0f4b2e-1d4c-4a51-9a51-0c6f6f0e0004",
+      "name": "One item per SMS",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 420]
+    },
+    {
+      "parameters": {},
+      "id": "5b0f4b2e-1d4c-4a51-9a51-0c6f6f0e0005",
+      "name": "Process SMS (replace me)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [700, 420],
+      "notes": "Replace with your own steps. Keep the last step connected to 'Respond OK', and make sure at least one item reaches it."
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, received: $('One item per SMS').all().length } }}",
+        "options": {}
+      },
+      "id": "5b0f4b2e-1d4c-4a51-9a51-0c6f6f0e0006",
+      "name": "Respond OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [940, 420]
+    }
+  ],
+  "connections": {
+    "Webhook": { "main": [[{ "node": "Test or empty?", "type": "main", "index": 0 }]] },
+    "Test or empty?": {
+      "main": [
+        [{ "node": "Respond OK (nothing to do)", "type": "main", "index": 0 }],
+        [{ "node": "One item per SMS", "type": "main", "index": 0 }]
+      ]
+    },
+    "One item per SMS": { "main": [[{ "node": "Process SMS (replace me)", "type": "main", "index": 0 }]] },
+    "Process SMS (replace me)": { "main": [[{ "node": "Respond OK", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" },
+  "pinData": {}
+}

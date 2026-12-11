@@ -1,3 +1,7 @@
+> **This is a fork** (`ke.co.beliot.sms_ie`) of [SMS Import / Export](https://github.com/tmo1/sms-ie)
+> that adds sending received SMS from chosen senders to an n8n (or any HTTPS) webhook, triggered by
+> MacroDroid. See [AUTOMATION.md](AUTOMATION.md). It installs next to upstream, not over it.
+
 # SMS Import / Export
 
 ![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/tmo1/sms-ie/build.yml)

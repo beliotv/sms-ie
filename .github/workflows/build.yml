@@ -1,5 +1,10 @@
 name: build
 
+# Builds the fork's signed release APK (ke.co.beliot.sms_ie, standard flavor) and runs the unit
+# tests. The signing key comes from four repository secrets: SIGNING_KEYSTORE_BASE64,
+# SIGNING_KEYSTORE_PASSWORD, SIGNING_KEY_ALIAS and SIGNING_KEY_PASSWORD. Without them (e.g. on pull
+# requests from other forks) the APK is built unsigned instead.
+
 on:
   push:
     paths-ignore:
@@ -10,6 +15,9 @@ on:
       - 'fastlane/**'
       - '**/*.md'
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -24,10 +32,38 @@ jobs:
         java-version: '21'
     - name: Setup Android SDK
       uses: android-actions/setup-android@v4
-    - name: Build
-      run: ./gradlew assembleStandardDebug
+    - name: Run unit tests
+      run: ./gradlew testStandardDebugUnitTest
+    - name: Decode signing key
+      env:
+        KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+      run: |
+        if [ -n "$KEYSTORE_BASE64" ]; then
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "SIGNING_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+        else
+          echo "::warning::No signing key secrets: building an unsigned APK"
+        fi
+    - name: Build release APK
+      env:
+        SIGNING_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
+        SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+        SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+      run: ./gradlew assembleStandardRelease
+    - name: Show signing certificate
+      # Compare the SHA-256 digest with the fingerprint keytool showed when the key was created.
+      run: |
+        apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)"
+        for apk in app/build/outputs/apk/standard/release/*.apk; do
+          echo "$apk"
+          "$apksigner" verify --print-certs "$apk" || echo "::warning::$apk is not signed"
+        done
+    - name: Remove decoded signing key
+      if: always()
+      run: rm -f "$RUNNER_TEMP/release.jks"
     - name: Upload
       uses: actions/upload-artifact@v4
       with:
-        name: com.github.tmo1.sms_ie.standard.debug
-        path: ./app/build/outputs/apk/standard/debug/*.apk
+        name: ke.co.beliot.sms_ie.standard.release
+        path: ./app/build/outputs/apk/standard/release/*.apk
+        if-no-files-found: error
