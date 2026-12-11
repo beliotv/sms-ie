@@ -109,6 +109,11 @@ class ImportExportWorker(appContext: Context, workerParams: WorkerParameters) :
     companion object {
         const val TAG_MANUAL_ACTION = "manual"
         const val TAG_AUTOMATIC_EXPORT = "export"
+        // On-demand exports (see ExportNowReceiver) run the same code path as scheduled exports, but
+        // use their own tag so that rescheduling or changing settings (which cancels all work
+        // tagged TAG_AUTOMATIC_EXPORT) does not interfere with them.
+        const val TAG_ON_DEMAND_EXPORT = "export_on_demand"
+        const val KEY_ON_DEMAND = "on_demand"
     }
 
     private val prefs = PreferenceManager.getDefaultSharedPreferences(appContext)
@@ -120,6 +125,9 @@ class ImportExportWorker(appContext: Context, workerParams: WorkerParameters) :
             Action.entries[index]
         }
     }
+    // True for an export started by ExportNowReceiver rather than by the schedule. Such an export
+    // must neither enqueue another scheduled export nor shift the schedule.
+    private val onDemand = inputData.getBoolean(KEY_ON_DEMAND, false)
     private val actionFile = inputData.getString("file")?.toUri()
     private val passphrase = inputData.getString("passphrase")
 
@@ -231,7 +239,9 @@ class ImportExportWorker(appContext: Context, workerParams: WorkerParameters) :
             Result.failure(FailureData(title, message, logcatProcess != null).toOutputData())
         } finally {
             // Regardless of what happens, ensure that the next scheduled run occurs.
-            if (action == Action.EXPORT_AUTOMATIC) scheduleAutomaticExport(context, false)
+            // On-demand exports must not do this: the scheduled export is still pending, so
+            // rescheduling here would add a duplicate scheduled export every time.
+            if (action == Action.EXPORT_AUTOMATIC && !onDemand) scheduleAutomaticExport(context, false)
         }
 
         // Cancel pending throttled progress updates because the work is complete and we're about to
@@ -396,9 +406,13 @@ class ImportExportWorker(appContext: Context, workerParams: WorkerParameters) :
                     context, ::updateProgress
                 )
 
-                val currentTimeMillis = System.currentTimeMillis()
-                prefs.edit { putLong("last_successful_scheduled_export", currentTimeMillis) }
-                Log.d(LOG_TAG, "Scheduled backup successfully concluded")
+                if (onDemand) {
+                    Log.d(LOG_TAG, "On-demand export successfully concluded")
+                } else {
+                    val currentTimeMillis = System.currentTimeMillis()
+                    prefs.edit { putLong("last_successful_scheduled_export", currentTimeMillis) }
+                    Log.d(LOG_TAG, "Scheduled backup successfully concluded")
+                }
 
                 context.getString(
                     R.string.scheduled_export_success,

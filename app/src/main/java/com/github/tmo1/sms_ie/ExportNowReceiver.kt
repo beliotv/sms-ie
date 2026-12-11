@@ -30,6 +30,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
+import androidx.work.workDataOf
 
 /**
  * Starts a scheduled-style export immediately.
@@ -39,7 +40,8 @@ import androidx.work.WorkManager
  *   package  = com.github.tmo1.sms_ie
  *
  * The caller must hold [android.Manifest.permission.READ_SMS] (enforced by the manifest).
- * The worker uses the export directory and options already saved in Settings.
+ * The worker uses the export directory and options already saved in Settings. The export is
+ * flagged as on-demand, so it does not reschedule or shift the regular scheduled export.
  * No destination Uri extra is accepted — wipe/import are not exposed.
  */
 class ExportNowReceiver : BroadcastReceiver() {
@@ -53,7 +55,8 @@ class ExportNowReceiver : BroadcastReceiver() {
         Log.i(LOG_TAG, "EXPORT_NOW received from uid=${binderCallingUid()}")
 
         val request = OneTimeWorkRequestBuilder<ImportExportWorker>()
-            .addTag(ImportExportWorker.TAG_AUTOMATIC_EXPORT)
+            .addTag(ImportExportWorker.TAG_ON_DEMAND_EXPORT)
+            .setInputData(workDataOf(ImportExportWorker.KEY_ON_DEMAND to true))
             .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .build()
 
