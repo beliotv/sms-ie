@@ -33,6 +33,35 @@
         app:singleLineTitle="false" />
 
     <PreferenceCategory
+        android:key="webhook_preference_category"
+        android:title="@string/pref_header_webhook">
+
+        <EditTextPreference
+            android:key="webhook_url"
+            android:title="@string/pref_webhook_url_title"
+            android:summary="@string/pref_webhook_url_not_set"
+            app:singleLineTitle="false" />
+
+        <Preference
+            android:key="webhook_secret"
+            android:persistent="false"
+            android:title="@string/pref_webhook_secret_title" />
+
+        <Preference
+            android:key="webhook_test"
+            android:persistent="false"
+            android:title="@string/pref_webhook_test_title"
+            android:summary="@string/pref_webhook_test_summary" />
+
+        <Preference
+            android:key="webhook_reset_progress"
+            android:persistent="false"
+            android:title="@string/pref_webhook_reset_title"
+            android:summary="@string/pref_webhook_reset_summary" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
         android:key="encryption_preference_category"
         android:title="@string/pref_header_encryption">
 

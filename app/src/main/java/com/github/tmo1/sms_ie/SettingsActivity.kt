@@ -38,6 +38,10 @@ import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -150,6 +154,7 @@ class SettingsActivity : AppCompatActivity() {
         @SuppressLint("BatteryLife")
         override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
             setPreferencesFromResource(R.xml.root_preferences, rootKey)
+            setUpWebhookPreferences()
 
             // The LazySodium Android binding requires API level >= 21.
             // https://github.com/terl/lazysodium-android/blob/76e18548a0af285215f536c0d6d17369ac598311/app/build.gradle#L42
@@ -353,6 +358,131 @@ class SettingsActivity : AppCompatActivity() {
                     LOG_TAG,
                     "Tree acquisition failed:\trequestCode: $requestCode\tresultCode: $resultCode"
                 )
+            }
+        }
+
+        // Fork: webhook settings (URL, secret, test, reset). See Webhook.kt.
+        private fun setUpWebhookPreferences() {
+            val context = requireContext()
+            val urlPref = findPreference<EditTextPreference>(PREF_WEBHOOK_URL)!!
+            val secretPref = findPreference<Preference>("webhook_secret")!!
+
+            fun updateUrlSummary(url: String?) {
+                urlPref.summary = if (url.isNullOrBlank()) getString(R.string.pref_webhook_url_not_set) else url
+            }
+            fun updateSecretSummary() {
+                secretPref.summary = getString(
+                    if (WebhookSecret.isSet(context)) R.string.pref_webhook_secret_set
+                    else R.string.pref_webhook_secret_not_set
+                )
+            }
+            updateUrlSummary(urlPref.text)
+            updateSecretSummary()
+
+            urlPref.setOnBindEditTextListener { editText ->
+                editText.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+                editText.hint = "https://n8n.example.com/webhook/sms"
+            }
+            urlPref.setOnPreferenceChangeListener { _, newValue ->
+                val url = (newValue as? String)?.trim().orEmpty()
+                if (url.isNotEmpty() && !WebhookCore.isValidWebhookUrl(url)) {
+                    Toast.makeText(context, R.string.pref_webhook_url_invalid, Toast.LENGTH_LONG).show()
+                    false
+                } else {
+                    // Store the trimmed value ourselves, then reject the untrimmed one.
+                    urlPref.text = url
+                    updateUrlSummary(url)
+                    requestNotificationPermissionIfNeeded()
+                    false
+                }
+            }
+
+            secretPref.setOnPreferenceClickListener {
+                val input = EditText(context).apply {
+                    inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                    hint = getString(R.string.pref_webhook_secret_hint)
+                }
+                val padding = (20 * resources.displayMetrics.density).toInt()
+                val container = FrameLayout(context).apply {
+                    setPadding(padding, padding / 2, padding, 0)
+                    addView(input)
+                }
+                AlertDialog.Builder(context)
+                    .setTitle(R.string.pref_webhook_secret_title)
+                    .setView(container)
+                    .setPositiveButton(R.string.pref_webhook_secret_save) { _, _ ->
+                        val secret = input.text.toString().trim()
+                        if (secret.isNotEmpty()) {
+                            WebhookSecret.store(context, secret)
+                            requestNotificationPermissionIfNeeded()
+                        }
+                        updateSecretSummary()
+                    }
+                    .setNeutralButton(R.string.pref_webhook_secret_clear) { _, _ ->
+                        WebhookSecret.clear(context)
+                        updateSecretSummary()
+                    }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
+                true
+            }
+
+            findPreference<Preference>("webhook_test")!!.setOnPreferenceClickListener { pref ->
+                val url = urlPref.text
+                val secret = WebhookSecret.retrieve(context)
+                when {
+                    !WebhookCore.isValidWebhookUrl(url) ->
+                        Toast.makeText(context, R.string.webhook_error_no_url, Toast.LENGTH_LONG).show()
+                    secret == null ->
+                        Toast.makeText(context, R.string.webhook_error_no_secret, Toast.LENGTH_LONG).show()
+                    else -> {
+                        pref.isEnabled = false
+                        pref.summary = getString(R.string.pref_webhook_test_running)
+                        val appContext = context.applicationContext
+                        // A plain thread: the request is short and bounded by the 30 s timeouts.
+                        Thread {
+                            val result = try {
+                                val status = WebhookHttp.post(url!!, secret, "[]", mapOf("X-Webhook-Test" to "true"))
+                                appContext.getString(R.string.pref_webhook_test_result, status)
+                            } catch (e: Exception) {
+                                appContext.getString(R.string.pref_webhook_test_error, e.message ?: e.javaClass.simpleName)
+                            }
+                            activity?.runOnUiThread {
+                                if (!isAdded) return@runOnUiThread
+                                pref.isEnabled = true
+                                pref.summary = getString(R.string.pref_webhook_test_summary)
+                                AlertDialog.Builder(requireContext())
+                                    .setTitle(R.string.pref_webhook_test_title)
+                                    .setMessage(result)
+                                    .setPositiveButton(android.R.string.ok, null)
+                                    .show()
+                            }
+                        }.start()
+                    }
+                }
+                true
+            }
+
+            findPreference<Preference>("webhook_reset_progress")!!.setOnPreferenceClickListener {
+                AlertDialog.Builder(context)
+                    .setTitle(R.string.pref_webhook_reset_title)
+                    .setMessage(R.string.pref_webhook_reset_confirm)
+                    .setPositiveButton(android.R.string.ok) { _, _ ->
+                        WebhookProgress(context).reset(null)
+                        Toast.makeText(context, R.string.pref_webhook_reset_done, Toast.LENGTH_SHORT).show()
+                    }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
+                true
+            }
+        }
+
+        private fun requestNotificationPermissionIfNeeded() {
+            if (SDK_INT >= 33 && ContextCompat.checkSelfPermission(
+                    requireContext(), Manifest.permission.POST_NOTIFICATIONS
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                requestPostNotification.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
 

@@ -191,4 +191,40 @@
     <string name="pref_mms_title">Process MMS messages</string>
     <string name="pref_secretstream_chunk_size_title">SecretStream chunk size</string>
 
+    <!-- Webhook (fork: ke.co.beliot.sms_ie) -->
+    <string name="pref_header_webhook">Webhook</string>
+    <string name="pref_webhook_url_title">Webhook URL</string>
+    <string name="pref_webhook_url_not_set">Not set. Must start with https://</string>
+    <string name="pref_webhook_url_invalid">The webhook URL must start with https://</string>
+    <string name="pref_webhook_secret_title">Secret</string>
+    <string name="pref_webhook_secret_set">Set (sent as \"Authorization: Bearer …\")</string>
+    <string name="pref_webhook_secret_not_set">Not set</string>
+    <string name="pref_webhook_secret_hint">Secret</string>
+    <string name="pref_webhook_secret_save">Save</string>
+    <string name="pref_webhook_secret_clear">Clear</string>
+    <string name="pref_webhook_test_title">Send test</string>
+    <string name="pref_webhook_test_summary">POSTs an empty array with the header X-Webhook-Test: true</string>
+    <string name="pref_webhook_test_running">Sending test…</string>
+    <string name="pref_webhook_test_result">Webhook answered HTTP %1$d</string>
+    <string name="pref_webhook_test_error">Test failed: %1$s</string>
+    <string name="pref_webhook_reset_title">Reset webhook progress</string>
+    <string name="pref_webhook_reset_summary">Forget what has been sent, for every sender</string>
+    <string name="pref_webhook_reset_confirm">The next run for each sender will send its messages again (from its since date, or all of them). Continue?</string>
+    <string name="pref_webhook_reset_done">Webhook progress reset</string>
+    <string name="webhook_channel_name">Webhook alerts</string>
+    <string name="webhook_channel_description">Results of sending SMS to the webhook</string>
+    <string name="webhook_sending">Sending SMS to webhook…</string>
+    <string name="webhook_success_title">SMS sent to webhook</string>
+    <string name="webhook_success">Sent %1$d message(s) from %2$s.</string>
+    <string name="webhook_success_after_retry">Sent %1$d message(s) from %2$s after %3$d failed attempt(s).</string>
+    <string name="webhook_success_nothing_new">No new messages from %1$s.</string>
+    <string name="webhook_failed_title">Webhook send failed</string>
+    <string name="webhook_failed_retrying">Could not send messages from %1$s (%2$s). Retrying automatically; you will be notified when it succeeds.</string>
+    <string name="webhook_error_auth">The webhook rejected the secret (HTTP %1$d). Check the secret in Settings and in n8n. Not retrying.</string>
+    <string name="webhook_error_no_senders">No senders given. Set the \"senders\" extra, e.g. MPESA,0712345678.</string>
+    <string name="webhook_error_bad_since">Invalid \"since\" date \"%1$s\". Use yyyy-MM-dd, e.g. 2026-01-01.</string>
+    <string name="webhook_error_no_read_sms">SMS permission is missing. Open the app and allow it.</string>
+    <string name="webhook_error_no_url">No valid webhook URL. Set one under Settings → Webhook.</string>
+    <string name="webhook_error_no_secret">No webhook secret. Set one under Settings → Webhook.</string>
+    <string name="webhook_error_read_failed">Could not read SMS: %1$s</string>
 </resources>
